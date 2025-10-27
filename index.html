@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>方塊消消樂</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tile1: '#FF5E5B',
+                        tile2: '#FFCE54',
+                        tile3: '#4BC0C0',
+                        tile4: '#9966FF',
+                        tile5: '#FF9F40',
+                        tile6: '#6DD230'
+                    },
+                    fontFamily: {
+                        nunito: ['Nunito', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .game-shadow {
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            }
+            .tile-shadow {
+                box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.15);
+            }
+        }
+    </style>
+    
+    <style>
+        /* 動畫效果 */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .pulse-effect {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .pop-effect {
+            animation: pop 0.3s ease-out;
+        }
+        
+        @keyframes disappear {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .disappear {
+            animation: disappear 0.3s ease-out forwards;
+        }
+        
+        @keyframes bounceIn {
+            0% { transform: scale(0); }
+            60% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .bounce-in {
+            animation: bounceIn 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen font-nunito text-gray-800 flex flex-col items-center justify-start p-4 pt-8">
+    <!-- 遊戲標題 -->
+    <h1 class="text-[clamp(1.8rem,5vw,2.5rem)] font-bold text-gray-800 text-center mb-6">方塊消消樂</h1>
+    
+    <!-- 錯誤提示 (預設隱藏) -->
+    <div id="error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 w-full max-w-md text-center">
+        <strong class="font-bold">遊戲載入失敗</strong>
+        <span class="block sm:inline"> 請嘗試重新整理頁面或檢查網路連線</span>
+    </div>
+    
+    <!-- 遊戲容器 -->
+    <div class="max-w-2xl w-full mx-auto flex flex-col gap-6 items-center">
+        
+        <!-- 遊戲主區域 -->
+        <div class="relative w-full max-w-md">
+            <!-- 遊戲結束彈窗 -->
+            <div id="game-over" class="hidden absolute inset-0 bg-black/70 rounded-xl flex flex-col items-center justify-center gap-4 z-10">
+                <h2 class="text-3xl font-bold text-white">遊戲結束！</h2>
+                <p class="text-xl text-white">你的得分： <span id="final-score" class="font-bold text-yellow-400">0</span></p>
+                <button id="play-again" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95">
+                    再玩一次
+                </button>
+            </div>
+            
+            <!-- 遊戲格子容器 -->
+            <div id="game-board" class="grid grid-cols-6 gap-1 bg-gray-300 p-2 rounded-xl game-shadow aspect-square w-full"></div>
+        </div>
+        
+        <!-- 遊戲資訊面板 -->
+        <div class="w-full bg-white rounded-xl game-shadow p-5 flex flex-col sm:flex-row gap-4">
+            <!-- 分數顯示 -->
+            <div class="bg-gray-50 rounded-lg p-4 flex-1">
+                <div class="text-sm text-gray-500 mb-1">目前分數</div>
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-star text-yellow-500 text-xl"></i>
+                    <span id="score" class="text-2xl font-bold">0</span>
+                </div>
+            </div>
+            
+            <!-- 計時顯示 -->
+            <div class="bg-gray-50 rounded-lg p-4 flex-1">
+                <div class="text-sm text-gray-500 mb-1">剩餘時間</div>
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-clock-o text-blue-500 text-xl"></i>
+                    <span id="timer" class="text-2xl font-bold">60</span>
+                    <span class="text-gray-500">秒</span>
+                </div>
+            </div>
+            
+            <!-- 最高分 -->
+            <div class="bg-gray-50 rounded-lg p-4 flex-1">
+                <div class="text-sm text-gray-500 mb-1">最高分</div>
+                <div class="flex items-center gap-2">
+                    <i class="fa fa-trophy text-yellow-600 text-xl"></i>
+                    <span id="high-score" class="text-2xl font-bold">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 按鈕和遊戲說明 -->
+        <div class="w-full bg-white rounded-xl game-shadow p-5 flex flex-col gap-4">
+            <button id="restart-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2">
+                <i class="fa fa-refresh"></i>
+                <span>重新開始</span>
+            </button>
+            
+            <!-- 遊戲說明 -->
+            <div class="text-sm text-gray-600">
+                <p class="font-semibold mb-1">遊戲說明：</p>
+                <ul class="list-disc list-inside space-y-1">
+                    <li>點擊兩個相鄰的彩色方塊進行交換</li>
+                    <li>形成 3 個或以上相同顏色方塊連線即可消除</li>
+                    <li>60 秒內獲得越高分越好</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        try {
+            // 遊戲配置
+            const config = {
+                gridSize: 6, // 6x6 格子
+                timeLimit: 60, // 60 秒
+                tileTypes: [
+                    { color: 'bg-tile1', name: '紅色方塊' },
+                    { color: 'bg-tile2', name: '黃色方塊' },
+                    { color: 'bg-tile3', name: '青色方塊' },
+                    { color: 'bg-tile4', name: '紫色方塊' },
+                    { color: 'bg-tile5', name: '橙色方塊' },
+                    { color: 'bg-tile6', name: '綠色方塊' }
+                ]
+            };
+            
+            // 遊戲狀態
+            let gameState = {
+                grid: [],
+                score: 0,
+                timeRemaining: config.timeLimit,
+                highScore: localStorage.getItem('blockMatchHighScore') || 0,
+                timerInterval: null,
+                isSwapping: false,
+                selectedTile: null
+            };
+            
+            // DOM 元素獲取 - 增加錯誤處理
+            const domElements = {
+                gameBoard: document.getElementById('game-board'),
+                scoreDisplay: document.getElementById('score'),
+                timerDisplay: document.getElementById('timer'),
+                highScoreDisplay: document.getElementById('high-score'),
+                restartBtn: document.getElementById('restart-btn'),
+                gameOverScreen: document.getElementById('game-over'),
+                finalScoreDisplay: document.getElementById('final-score'),
+                playAgainBtn: document.getElementById('play-again'),
+                errorMessage: document.getElementById('error-message')
+            };
+            
+            // 檢查必要 DOM 元素是否存在
+            for (const [key, element] of Object.entries(domElements)) {
+                if (!element) {
+                    throw new Error(`缺少必要的 DOM 元素: ${key}`);
+                }
+            }
+            
+            // 初始化高分顯示
+            domElements.highScoreDisplay.textContent = gameState.highScore;
+            
+            // 初始化格子
+            function initializeGrid() {
+                let attempts = 0;
+                const maxAttempts = 50;
+                
+                while (attempts < maxAttempts) {
+                    gameState.grid = [];
+                    let valid = true;
+                    
+                    // 建立初始格子
+                    for (let row = 0; row < config.gridSize; row++) {
+                        gameState.grid[row] = [];
+                        for (let col = 0; col < config.gridSize; col++) {
+                            // 確保不會一開始就有可消除的組合
+                            let validTypes = [...Array(config.tileTypes.length).keys()];
+                            
+                            // 檢查左邊和左上，避免初始三連
+                            if (col >= 2) {
+                                const left1 = gameState.grid[row][col - 1];
+                                const left2 = gameState.grid[row][col - 2];
+                                if (left1 === left2 && left1 !== undefined) {
+                                    validTypes = validTypes.filter(type => type !== left1);
+                                }
+                            }
+                            
+                            if (row >= 2) {
+                                const up1 = gameState.grid[row - 1][col];
+                                const up2 = gameState.grid[row - 2][col];
+                                if (up1 === up2 && up1 !== undefined) {
+                                    validTypes = validTypes.filter(type => type !== up1);
+                                }
+                            }
+                            
+                            // 防止沒有有效類型的情況
+                            if (validTypes.length === 0) {
+                                validTypes = [...Array(config.tileTypes.length).keys()];
+                            }
+                            
+                            // 隨機選擇一個有效的方塊類型
+                            const randomIndex = Math.floor(Math.random() * validTypes.length);
+                            gameState.grid[row][col] = validTypes[randomIndex];
+                        }
+                    }
+                    
+                    // 檢查是否有初始匹配，如果有，重新產生
+                    const initialMatches = findMatches();
+                    if (initialMatches.length === 0) {
+                        break; // 成功
+                    } else {
+                        attempts++;
+                    }
+                }
+                
+                if (attempts >= maxAttempts) {
+                    console.warn('初始化格子多次嘗試後仍有匹配，繼續使用當前格子');
+                }
+                
+                renderGrid();
+            }
+            
+            // 渲染格子
+            function renderGrid() {
+                if (!domElements.gameBoard) return;
+                
+                domElements.gameBoard.innerHTML = '';
+                
+                for (let row = 0; row < config.gridSize; row++) {
+                    for (let col = 0; col < config.gridSize; col++) {
+                        const tileType = gameState.grid[row][col];
+                        const tileInfo = config.tileTypes[tileType];
+                        
+                        const tile = document.createElement('div');
+                        tile.className = `${tileInfo.color} rounded-lg tile-shadow cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95 ${gameState.selectedTile?.row === row && gameState.selectedTile?.col === col ? 'ring-4 ring-white scale-110' : ''}`;
+                        tile.dataset.row = row;
+                        tile.dataset.col = col;
+                        tile.title = tileInfo.name;
+                        
+                        domElements.gameBoard.appendChild(tile);
+                        
+                        // 新增點擊事件（使用事件委託替代直接綁定）
+                        tile.addEventListener('click', () => handleTileClick(row, col));
+                    }
+                }
+            }
+            
+            // 處理方塊點擊
+            function handleTileClick(row, col) {
+                // 如果正在交換或遊戲結束，不回應點擊
+                if (gameState.isSwapping || gameState.timeRemaining <= 0) return;
+                
+                // 如果沒有選擇的方塊，記錄目前選擇
+                if (!gameState.selectedTile) {
+                    gameState.selectedTile = { row, col };
+                    renderGrid();
+                    return;
+                }
+                
+                // 如果點擊的是同一個方塊，取消選擇
+                if (gameState.selectedTile.row === row && gameState.selectedTile.col === col) {
+                    gameState.selectedTile = null;
+                    renderGrid();
+                    return;
+                }
+                
+                // 檢查是否相鄰
+                const isAdjacent = 
+                    (Math.abs(gameState.selectedTile.row - row) === 1 && gameState.selectedTile.col === col) ||
+                    (Math.abs(gameState.selectedTile.col - col) === 1 && gameState.selectedTile.row === row);
+                
+                if (!isAdjacent) {
+                    // 選擇不同的方塊
+                    gameState.selectedTile = { row, col };
+                    renderGrid();
+                    return;
+                }
+                
+                // 交換方塊
+                swapTiles(gameState.selectedTile.row, gameState.selectedTile.col, row, col);
+            }
+            
+            // 交換方塊
+            function swapTiles(row1, col1, row2, col2) {
+                gameState.isSwapping = true;
+                
+                // 交換資料
+                const temp = gameState.grid[row1][col1];
+                gameState.grid[row1][col1] = gameState.grid[row2][col2];
+                gameState.grid[row2][col2] = temp;
+                
+                // 重新渲染以顯示交換
+                renderGrid();
+                
+                // 新增交換動畫效果
+                const tile1 = document.querySelector(`[data-row="${row1}"][data-col="${col1}"]`);
+                const tile2 = document.querySelector(`[data-row="${row2}"][data-col="${col2}"]`);
+                if (tile1) tile1.classList.add('pop-effect');
+                if (tile2) tile2.classList.add('pop-effect');
+                
+                // 檢查交換後是否有可消除的組合
+                setTimeout(() => {
+                    const matches = findMatches();
+                    
+                    if (matches.length > 0) {
+                        // 有匹配，消除它們
+                        gameState.selectedTile = null;
+                        removeMatches(matches);
+                    } else {
+                        // 沒有匹配，交換回來
+                        const temp = gameState.grid[row1][col1];
+                        gameState.grid[row1][col1] = gameState.grid[row2][col2];
+                        gameState.grid[row2][col2] = temp;
+                        
+                        renderGrid();
+                        gameState.selectedTile = null;
+                        gameState.isSwapping = false;
+                    }
+                }, 300);
+            }
+            
+            // 查找匹配的組合（修復：使用 Set 確保唯一位置）
+            function findMatches() {
+                const matchSet = new Set(); // 使用 Set 避免重複
+                
+                // 檢查橫向匹配
+                for (let row = 0; row < config.gridSize; row++) {
+                    let col = 0;
+                    while (col < config.gridSize - 2) {
+                        const currentType = gameState.grid[row][col];
+                        if (currentType === gameState.grid[row][col + 1] && currentType === gameState.grid[row][col + 2]) {
+                            let matchLength = 3;
+                            let currentCol = col + 3;
+                            
+                            // 檢查是否有更長的匹配
+                            while (currentCol < config.gridSize && gameState.grid[row][currentCol] === currentType) {
+                                matchLength++;
+                                currentCol++;
+                            }
+                            
+                            // 記錄匹配的位置
+                            for (let i = 0; i < matchLength; i++) {
+                                const key = `${row}-${col + i}`;
+                                matchSet.add(key);
+                            }
+                            
+                            col = currentCol;
+                        } else {
+                            col++;
+                        }
+                    }
+                }
+                
+                // 檢查縱向匹配
+                for (let col = 0; col < config.gridSize; col++) {
+                    let row = 0;
+                    while (row < config.gridSize - 2) {
+                        const currentType = gameState.grid[row][col];
+                        if (currentType === gameState.grid[row + 1][col] && currentType === gameState.grid[row + 2][col]) {
+                            let matchLength = 3;
+                            let currentRow = row + 3;
+                            
+                            // 檢查是否有更長的匹配
+                            while (currentRow < config.gridSize && gameState.grid[currentRow][col] === currentType) {
+                                matchLength++;
+                                currentRow++;
+                            }
+                            
+                            // 記錄匹配的位置
+                            for (let i = 0; i < matchLength; i++) {
+                                const key = `${row + i}-${col}`;
+                                matchSet.add(key);
+                            }
+                            
+                            row = currentRow;
+                        } else {
+                            row++;
+                        }
+                    }
+                }
+                
+                // 轉換為陣列
+                return Array.from(matchSet).map(key => {
+                    const [r, c] = key.split('-').map(Number);
+                    return { row: r, col: c };
+                });
+            }
+            
+            // 消除匹配的方塊
+            function removeMatches(matches) {
+                if (matches.length === 0) {
+                    gameState.isSwapping = false;
+                    return;
+                }
+                
+                // 計算分數（基於唯一位置）
+                const pointsEarned = matches.length * 10;
+                gameState.score += pointsEarned;
+                updateScore();
+                
+                // 標記要消除的方塊並新增動畫
+                matches.forEach(({ row, col }) => {
+                    const tile = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+                    if (tile) tile.classList.add('disappear');
+                });
+                
+                // 等待動畫結束後移除方塊
+                setTimeout(() => {
+                    // 清空匹配的位置
+                    matches.forEach(({ row, col }) => {
+                        gameState.grid[row][col] = null;
+                    });
+                    
+                    // 下落和填充新方塊
+                    dropTiles();
+                }, 300);
+            }
+            
+            // 下落方塊
+            function dropTiles() {
+                // 處理每一列
+                for (let col = 0; col < config.gridSize; col++) {
+                    // 下落現有方塊
+                    for (let row = config.gridSize - 1; row > 0; row--) {
+                        if (gameState.grid[row][col] === null) {
+                            // 查找上方第一個非空方塊
+                            for (let upperRow = row - 1; upperRow >= 0; upperRow--) {
+                                if (gameState.grid[upperRow][col] !== null) {
+                                    // 下移方塊
+                                    gameState.grid[row][col] = gameState.grid[upperRow][col];
+                                    gameState.grid[upperRow][col] = null;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 填充新方塊到頂部
+                    for (let row = 0; row < config.gridSize; row++) {
+                        if (gameState.grid[row][col] === null) {
+                            gameState.grid[row][col] = Math.floor(Math.random() * config.tileTypes.length);
+                        }
+                    }
+                }
+                
+                // 重新渲染
+                renderGrid();
+                
+                // 為新方塊新增動畫
+                setTimeout(() => {
+                    const newTiles = document.querySelectorAll('#game-board > div');
+                    newTiles.forEach((tile, index) => {
+                        setTimeout(() => {
+                            tile.classList.add('bounce-in');
+                        }, (index % config.gridSize) * 100);
+                    });
+                }, 50);
+                
+                // 檢查是否有新的匹配（稍延長延時確保動畫完成）
+                setTimeout(() => {
+                    const newMatches = findMatches();
+                    if (newMatches.length > 0) {
+                        removeMatches(newMatches);
+                    } else {
+                        gameState.isSwapping = false;
+                    }
+                }, 600);
+            }
+            
+            // 更新分數顯示
+            function updateScore() {
+                if (!domElements.scoreDisplay || !domElements.highScoreDisplay) return;
+                
+                domElements.scoreDisplay.textContent = gameState.score;
+                
+                // 新增得分動畫
+                domElements.scoreDisplay.classList.add('pop-effect');
+                setTimeout(() => {
+                    domElements.scoreDisplay.classList.remove('pop-effect');
+                }, 300);
+                
+                // 更新最高分
+                if (gameState.score > gameState.highScore) {
+                    gameState.highScore = gameState.score;
+                    domElements.highScoreDisplay.textContent = gameState.highScore;
+                    try {
+                        localStorage.setItem('blockMatchHighScore', gameState.highScore);
+                    } catch (e) {
+                        console.warn('無法儲存最高分到 localStorage:', e);
+                    }
+                }
+            }
+            
+            // 更新計時器
+            function updateTimer() {
+                if (!domElements.timerDisplay) return;
+                
+                domElements.timerDisplay.textContent = gameState.timeRemaining;
+                
+                // 時間少於 10 秒時新增警示效果
+                if (gameState.timeRemaining <= 10) {
+                    domElements.timerDisplay.classList.add('text-red-500', 'pulse-effect');
+                } else {
+                    domElements.timerDisplay.classList.remove('text-red-500', 'pulse-effect');
+                }
+                
+                // 時間結束
+                if (gameState.timeRemaining <= 0) {
+                    endGame();
+                } else {
+                    gameState.timeRemaining--;
+                }
+            }
+            
+            // 開始遊戲
+            function startGame() {
+                // 重置遊戲狀態
+                gameState.score = 0;
+                gameState.timeRemaining = config.timeLimit;
+                gameState.selectedTile = null;
+                
+                // 更新顯示
+                if (domElements.scoreDisplay) domElements.scoreDisplay.textContent = '0';
+                if (domElements.timerDisplay) {
+                    domElements.timerDisplay.textContent = config.timeLimit;
+                    domElements.timerDisplay.classList.remove('text-red-500', 'pulse-effect');
+                }
+                
+                // 初始化格子
+                initializeGrid();
+                
+                // 清除之前的計時器
+                if (gameState.timerInterval) {
+                    clearInterval(gameState.timerInterval);
+                }
+                
+                // 啟動計時器
+                gameState.timerInterval = setInterval(updateTimer, 1000);
+                
+                // 隱藏遊戲結束畫面
+                if (domElements.gameOverScreen) domElements.gameOverScreen.classList.add('hidden');
+            }
+            
+            // 結束遊戲
+            function endGame() {
+                clearInterval(gameState.timerInterval);
+                gameState.isSwapping = true;
+                
+                // 顯示最終分數
+                if (domElements.finalScoreDisplay) domElements.finalScoreDisplay.textContent = gameState.score;
+                
+                // 顯示遊戲結束畫面
+                if (domElements.gameOverScreen) domElements.gameOverScreen.classList.remove('hidden');
+            }
+            
+            // 事件監聽器
+            if (domElements.restartBtn) domElements.restartBtn.addEventListener('click', startGame);
+            if (domElements.playAgainBtn) domElements.playAgainBtn.addEventListener('click', startGame);
+            
+            // 初始化遊戲
+            startGame();
+            
+        } catch (error) {
+            console.error('遊戲初始化失敗:', error);
+            // 顯示錯誤資訊
+            const errorElement = document.getElementById('error-message');
+            if (errorElement) {
+                errorElement.classList.remove('hidden');
+                errorElement.innerHTML = `<strong class="font-bold">遊戲載入失敗：</strong> ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
